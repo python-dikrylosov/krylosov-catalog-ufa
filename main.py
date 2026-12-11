@@ -9,8 +9,8 @@
   с новой версией приложения (добавляет товары только разработчик).
 - Приложение НЕ содержит онлайн-оплаты, корзины и встроенных покупок.
 - Все сделки происходят ТОЛЬКО при личной встрече в г. Уфа.
-- Кнопка «Связаться» открывает внешний Telegram (Android — через jnius,
-  ПК — через модуль webbrowser).
+- Кнопка «Связаться» открывает внешнюю ссылку CONTACT_LINK (ВКонтакте) —
+  на Android через системный Intent (jnius), на ПК через модуль webbrowser.
 - Приложение НЕ собирает и НЕ хранит персональные данные пользователей.
 
 Разработчик: Дмитрий Крылосов (физическое лицо, г. Уфа, РФ)
@@ -42,7 +42,8 @@ except ImportError:
 # ---------------------------------------------------------------------------
 APP_TITLE = "Крылосов.Каталог: Витрина Уфа"
 
-CONTACT_LINK = os.getenv("CONTACT_LINK", "https://t.me/krylosov")       # обязательная (дефолт — общий контакт)
+# Ссылка для связи: страница ВКонтакте разработчика (основной контакт).
+CONTACT_LINK = os.getenv("CONTACT_LINK", "https://vk.ru/python_dikrylosov")  # обязательная
 DEVELOPER_NAME = os.getenv("DEVELOPER_NAME", "Дмитрий Крылосов")        # необязательная
 CITY = os.getenv("CITY", "Уфа")                                         # необязательная
 DEBUG_MODE = os.getenv("DEBUG_MODE", "false").lower() in ("1", "true", "yes", "on")  # необязательная
@@ -142,7 +143,7 @@ COLOR_CATEGORY = (0.13, 0.27, 0.42, 1)    # цвет бейджа раздела
 def open_contact_link(url: str) -> None:
     """
     Открывает ссылку для связи кроссплатформенно:
-    - Android: системный Intent (открывается Telegram / браузер),
+    - Android: системный Intent (открывается приложение ВКонтакте или браузер),
       вызывается через pyjnius, входящий в состав python-for-android.
     - Desktop (Windows/Linux/macOS): стандартный модуль webbrowser.
     """
@@ -289,9 +290,9 @@ class ProductCard(BoxLayout):
             )
             self.add_widget(date_lbl)
 
-        # Кнопка «Связаться» — открывает CONTACT_LINK
+        # Кнопка «Связаться» — открывает CONTACT_LINK (ВКонтакте)
         btn = Button(
-            text="Связаться",
+            text="Связаться · ВКонтакте",
             size_hint_y=None,
             height=48,
             background_color=COLOR_BUTTON,
