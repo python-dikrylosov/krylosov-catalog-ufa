@@ -5,6 +5,8 @@
 Информационное приложение-витрина (каталог товаров) для публикации в RuStore.
 
 ВАЖНО (концепция проекта):
+- Каталог полностью находится внутри APK и обновляется только
+  с новой версией приложения (добавляет товары только разработчик).
 - Приложение НЕ содержит онлайн-оплаты, корзины и встроенных покупок.
 - Все сделки происходят ТОЛЬКО при личной встрече в г. Уфа.
 - Кнопка «Связаться» открывает внешний Telegram (Android — через jnius,
@@ -47,14 +49,17 @@ DEBUG_MODE = os.getenv("DEBUG_MODE", "false").lower() in ("1", "true", "yes", "o
 
 # ---------------------------------------------------------------------------
 # ДАННЫЕ КАТАЛОГА
-# Пока захардкожены. Позже будут вынесены в assets/products.json.
-# Структура позиции: id, category, title, price, description, image (опц.).
+# Каталог полностью находится внутри APK: добавление/изменение товаров
+# возможно ТОЛЬКО через исходный код с последующим выпуском новой версии.
+# Структура позиции: id, category, title, price, description, date_added, image (опц.).
 #
 # ВАЖНО: каталог наполняет ТОЛЬКО разработчик (Дмитрий Крылосов).
 # Пользователи ничего не добавляют и не редактируют — приложение
 # является чисто информационной витриной.
 #
-# Разделы (category): например «Юридическое», «Электроника» и т.д.
+# date_added — дата добавления товара в каталог (обновляется при
+# редактировании описания/цены; формат ГГГГ-ММ-ДД, отображается как ДД.ММ.ГГГГ).
+# Разделы (category): например «Юридическое», «Детали» и т.д.
 # ---------------------------------------------------------------------------
 PRODUCTS = [
     {
@@ -63,6 +68,7 @@ PRODUCTS = [
         "category": "Юридическое",
         "title": "Анализ правонарушения и составление заявления в суд",
         "price": "Договорная",
+        "date_added": "2026-12-11",
         "description": "Услуга: правовой анализ ситуации (правонарушения), "
                        "подготовка и составление заявления/иска в суд. "
                        "Работаю лично, г. Уфа. Стоимость и сроки "
@@ -75,6 +81,7 @@ PRODUCTS = [
         "category": "Детали",
         "title": "Болт М6",
         "price": "Договорная",
+        "date_added": "2026-12-11",
         "description": "Крепёжная деталь. Характеристики: резьба М6, "
                        "шаг резьбы 1.5 мм, класс прочности 5.8. "
                        "Осмотр и передача при личной встрече, г. Уфа.",
@@ -86,6 +93,7 @@ PRODUCTS = [
         "category": "Детали",
         "title": "Гайка М6",
         "price": "Договорная",
+        "date_added": "2026-12-11",
         "description": "Крепёжная деталь. Характеристики: резьба М6, "
                        "шаг резьбы 1.5 мм. Осмотр и передача при личной "
                        "встрече, г. Уфа.",
@@ -98,6 +106,24 @@ CATEGORY_COLORS = {
     "Юридическое": (0.45, 0.24, 0.55, 1),  # фиолетовый — юридические услуги
     "Детали": (0.55, 0.42, 0.20, 1),       # бронзово-коричневый — детали/крепёж
 }
+
+# Разделы каталога формируем автоматически из PRODUCTS (по порядку появления),
+# чтобы при добавлении нового товара не забыть обновить список вручную.
+CATEGORIES = []
+for _p in PRODUCTS:
+    _cat = (_p.get("category") or "").strip()
+    if _cat and _cat not in CATEGORIES:
+        CATEGORIES.append(_cat)
+
+
+def format_date_ru(iso_date: str) -> str:
+    """ГГГГ-ММ-ДД -> ДД.ММ.ГГГГ (для отображения даты добавления товара)."""
+    try:
+        y, m, d = iso_date.strip().split("-")
+        return f"{d}.{m}.{y}"
+    except Exception:
+        return iso_date  # если формат unexpected — показываем как есть
+
 
 # ---------------------------------------------------------------------------
 # ЦВЕТОВАЯ СХЕМА (простой читаемый стиль «витрины»)
@@ -248,6 +274,21 @@ class ProductCard(BoxLayout):
         )
         self.add_widget(desc_lbl)
 
+        # Дата добавления товара в каталог (мелкая серая строка)
+        date_added = (product.get("date_added") or "").strip()
+        if date_added:
+            date_lbl = Label(
+                text=f"[color=888888]Добавлено:[/color] {format_date_ru(date_added)}",
+                markup=True,
+                font_size="11sp",
+                color=(0.55, 0.55, 0.55, 1),
+                halign="left",
+                valign="top",
+                size_hint_y=None,
+                height=16,
+            )
+            self.add_widget(date_lbl)
+
         # Кнопка «Связаться» — открывает CONTACT_LINK
         btn = Button(
             text="Связаться",
@@ -336,6 +377,38 @@ class CatalogApp(App):
             )
         root.add_widget(disclaimer)
 
+        # ---------------- Фильтр по разделам ----------------
+        # Кнопки: «Все» + один раздел на каждый уникальный category из PRODUCTS.
+        # Активная кнопка подсвечивается (background_normal — цвет раздела).
+        filter_row = BoxLayout(
+            size_hint_y=None, height=44, spacing=6, padding=[10, 4]
+        )
+        self._filter_buttons = []          # список кнопок для перекраски
+        self._active_filter = "Все"        # текущий выбранный раздел
+        self._cards_by_product = {}        # id товара -> карточка (для фильтрации)
+
+        def make_filter_btn(name: str):
+            btn = Button(
+                text=name,
+                size_hint_x=None,
+                width=110,
+                font_size="13sp",
+                bold=True,
+            )
+            btn.filter_name = name
+            btn.bind(on_press=self.on_filter_pressed)
+            self._filter_buttons.append(btn)
+            filter_row.add_widget(btn)
+
+        make_filter_btn("Все")
+        for cat in CATEGORIES:
+            make_filter_btn(cat)
+        # Растягивающийся spacer, если кнопок мало
+        spacer = Label(size_hint_x=None, width=1)
+        filter_row.add_widget(spacer)
+        self._style_filter_buttons()
+        root.add_widget(filter_row)
+
         # ---------------- Прокручиваемый список карточек ----------------
         scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
         # GridLayout с фиксированной шириной колонки и авторазмером высоты
@@ -348,7 +421,9 @@ class CatalogApp(App):
         grid.bind(minimum_height=grid.setter("height"))
 
         for product in PRODUCTS:
-            grid.add_widget(ProductCard(product))
+            card = ProductCard(product)
+            self._cards_by_product[product["id"]] = card
+            grid.add_widget(card)
 
         scroll.add_widget(grid)
         root.add_widget(scroll)
@@ -368,6 +443,36 @@ class CatalogApp(App):
         root.add_widget(footer)
 
         return root
+
+    # ---------------- Логика фильтра по разделам ----------------
+    def on_filter_pressed(self, btn):
+        """Клик по кнопке раздела: показываем только товары выбранного раздела."""
+        self._active_filter = getattr(btn, "filter_name", "Все")
+        if DEBUG_MODE:
+            print(f"[DEBUG] Фильтр раздела: {self._active_filter}")
+        for product in PRODUCTS:
+            card = self._cards_by_product.get(product["id"])
+            if card is None:
+                continue
+            cat = (product.get("category") or "").strip()
+            visible = (self._active_filter == "Все") or (cat == self._active_filter)
+            card.opacity = 1.0 if visible else 0.0
+            card.disabled = not visible
+        self._style_filter_buttons()
+
+    def _style_filter_buttons(self):
+        """Подсветка активной кнопки фильтра (цвет раздела или синий для «Все»)."""
+        for b in self._filter_buttons:
+            name = getattr(b, "filter_name", "Все")
+            if name == self._active_filter:
+                active_color = CATEGORY_COLORS.get(name, COLOR_BUTTON)
+                b.background_normal = ""
+                b.background_color = active_color
+                b.color = (1, 1, 1, 1)
+            else:
+                b.background_normal = ""
+                b.background_color = (0.88, 0.88, 0.86, 1)
+                b.color = (0.25, 0.25, 0.25, 1)
 
 
 if __name__ == "__main__":
