@@ -1,3 +1,18 @@
+# === Проект: Крылосов.Каталог: Витрина Уфа ===
+# Виртуальное окружение
+venv/
+.venv/
+
+# Локальные секреты и конфигурация
+.env
+
+# Артефакты сборки Buildozer (Android)
+bin/
+.buildozer/
+
+# Кэш Python
+__pycache__/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

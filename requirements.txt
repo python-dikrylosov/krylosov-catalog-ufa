@@ -1,0 +1,6 @@
+# Зависимости проекта «Крылосов.Каталог: Витрина Уфа»
+# Python 3.10+
+
+kivy==2.3.0          # UI-фреймворк (ПК + Android через python-for-android)
+python-dotenv        # Чтение переменных окружения из файла .env
+buildozer            # Сборка APK под Android (используется на Linux/macOS)
