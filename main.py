@@ -48,52 +48,33 @@ DEBUG_MODE = os.getenv("DEBUG_MODE", "false").lower() in ("1", "true", "yes", "o
 # ---------------------------------------------------------------------------
 # ДАННЫЕ КАТАЛОГА
 # Пока захардкожены. Позже будут вынесены в assets/products.json.
-# Структура товара: id, title, price, description, image (опционально).
+# Структура позиции: id, category, title, price, description, image (опц.).
+#
+# ВАЖНО: каталог наполняет ТОЛЬКО разработчик (Дмитрий Крылосов).
+# Пользователи ничего не добавляют и не редактируют — приложение
+# является чисто информационной витриной.
+#
+# Разделы (category): например «Юридическое», «Электроника» и т.д.
 # ---------------------------------------------------------------------------
 PRODUCTS = [
     {
-        "id": "bike-001",
-        "title": "Велосипед горный Stels Navigator 500",
-        "price": "18 500 ₽",
-        "description": "Рама 19\", 21 скорость, гидравлические тормоза. "
-                       "Состояние отличное, использовался один сезон. "
-                       "Торг уместен при быстрой сделке.",
+        # Первый товар-услуга: юридическая помощь
+        "id": "legal-001",
+        "category": "Юридическое",
+        "title": "Анализ правонарушения и составление заявления в суд",
+        "price": "Договорная",
+        "description": "Услуга: правовой анализ ситуации (правонарушения), "
+                       "подготовка и составление заявления/иска в суд. "
+                       "Работаю лично, г. Уфа. Стоимость и сроки "
+                       "согласовываются после разбора ситуации.",
         "image": "",  # путь к картинке или URL (пока не используется в UI)
     },
-    {
-        "id": "phone-002",
-        "title": "Смартфон Xiaomi Redmi Note 12 Pro",
-        "price": "16 000 ₽",
-        "description": "8/256 ГБ, AMOLED 120 Гц. Полный комплект: коробка, "
-                       "зарядка, чехол. Экран без царапин, АКБ ~97%.",
-        "image": "",
-    },
-    {
-        "id": "guitar-003",
-        "title": "Акустическая гитара Yamaha F310",
-        "price": "9 500 ₽",
-        "description": "Классическая рабочая лошадка для начинающих. "
-                       "Недавно поставлены новые струны, идёт в комплекте "
-                       "с чехлом и каподастром.",
-        "image": "",
-    },
-    {
-        "id": "monitor-004",
-        "title": 'Монитор LG 24MP59G 24" IPS',
-        "price": "8 000 ₽",
-        "description": "Full HD, 75 Гц, FreeSync. Мёртвых пикселей нет. "
-                       "Отлично подходит для работы и учёбы.",
-        "image": "",
-    },
-    {
-        "id": "drill-005",
-        "title": "Дрель-шуруповёрт Bosch GSR 12V-15",
-        "price": "6 500 ₽",
-        "description": "Комплект 2 АКБ 2.0 Ач, зарядка, кейс. "
-                       "Полностью исправен, продаётся в связи с переездом.",
-        "image": "",
-    },
 ]
+
+# Цвета разделов (если раздела нет в словаре — используется COLOR_CATEGORY)
+CATEGORY_COLORS = {
+    "Юридическое": (0.45, 0.24, 0.55, 1),  # фиолетовый — юридические услуги
+}
 
 # ---------------------------------------------------------------------------
 # ЦВЕТОВАЯ СХЕМА (простой читаемый стиль «витрины»)
@@ -106,6 +87,7 @@ COLOR_CARD_BORDER = (0.82, 0.82, 0.80, 1)
 COLOR_TEXT = (0.12, 0.12, 0.12, 1)        # основной текст
 COLOR_PRICE = (0.05, 0.45, 0.20, 1)       # зелёная цена
 COLOR_BUTTON = (0.13, 0.47, 0.71, 1)      # кнопка «Связаться»
+COLOR_CATEGORY = (0.13, 0.27, 0.42, 1)    # цвет бейджа раздела (по умолчанию)
 
 
 def open_contact_link(url: str) -> None:
@@ -142,7 +124,7 @@ def open_contact_link(url: str) -> None:
 
 
 class ProductCard(BoxLayout):
-    """Карточка одного товара: название, цена, описание, кнопка «Связаться»."""
+    """Карточка позиции: раздел, название, цена, описание, кнопка «Связаться»."""
 
     def __init__(self, product: dict, **kwargs):
         super().__init__(orientation="vertical", size_hint_y=None, **kwargs)
@@ -170,7 +152,36 @@ class ProductCard(BoxLayout):
             )
         self.bind(pos=self._update_graphics, size=self._update_graphics)
 
-        # Название товара
+        # Бейдж раздела (например «Юридическое») — если у позиции задан category
+        category = (product.get("category") or "").strip()
+        if category:
+            badge_row = BoxLayout(size_hint_y=None, height=24, spacing=6)
+            badge = Label(
+                text=f"[size=12][b]{category}[/b]",
+                markup=True,
+                color=(1, 1, 1, 1),
+                bold=True,
+                font_size="12sp",
+                halign="center",
+                valign="middle",
+                size_hint=(None, None),
+                size=(len(category) * 9 + 24, 24),  # примерная ширина по тексту
+            )
+            badge_color = CATEGORY_COLORS.get(category, COLOR_CATEGORY)
+            with badge.canvas.before:
+                badge_bg = Color(*badge_color)
+                badge_rect = RoundedRectangle(
+                    pos=badge.pos, size=badge.size, radius=[12], width=1
+                )
+                badge.bind(
+                    pos=lambda *_: setattr(badge_rect, "pos", badge.pos),
+                    size=lambda *_: setattr(badge_rect, "size", badge.size),
+                )
+            badge_row.add_widget(badge)
+            badge_row.add_widget(Label())  # растягивающийся spacer справа
+            self.add_widget(badge_row)
+
+        # Название позиции/товара
         title_lbl = Label(
             text=product["title"],
             bold=True,
