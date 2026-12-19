@@ -72,7 +72,7 @@ if not exist ".env" (
     echo [...] Создаю .env со значениями по умолчанию
     (
         echo # Локальная конфигурация приложения ^(не попадает в Git^)
-        echo CONTACT_LINK=https://t.me/krylosov
+        echo CONTACT_LINK=https://vk.ru/python_dikrylosov
         echo DEVELOPER_NAME=Дмитрий Крылосов
         echo CITY=Уфа
         echo DEBUG_MODE=false
@@ -98,5 +98,5 @@ echo.
 echo Важно: сборка APK через Buildozer на Windows НЕ поддерживается —
 echo используйте WSL2 ^(Ubuntu^) или Linux.
 echo.
-echo Не забудьте указать свою Telegram-ссылку в файле .env ^(CONTACT_LINK^).
+echo Не забудьте указать свою ссылку для связи (ВКонтакте/Telegram) в файле .env ^(CONTACT_LINK^).
 pause

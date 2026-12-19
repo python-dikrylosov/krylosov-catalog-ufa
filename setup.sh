@@ -61,7 +61,7 @@ if [ ! -f ".env" ]; then
     echo "[...] Создаю .env со значениями по умолчанию"
     cat > .env <<'EOF'
 # Локальная конфигурация приложения (не попадает в Git)
-CONTACT_LINK=https://t.me/krylosov
+CONTACT_LINK=https://vk.ru/python_dikrylosov
 DEVELOPER_NAME=Дмитрий Крылосов
 CITY=Уфа
 DEBUG_MODE=false
@@ -88,4 +88,4 @@ echo "Сборка под Android (только Linux/macOS, нужен Buildoze
 echo "  buildozer init          # создать buildozer.spec (один раз)"
 echo "  buildozer -v android debug"
 echo ""
-echo "Не забудьте указать свою Telegram-ссылку в файле .env (CONTACT_LINK)."
+echo "Не забудьте указать свою ссылку для связи (ВКонтакте/Telegram) в файле .env (CONTACT_LINK)."
